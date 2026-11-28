@@ -3,6 +3,7 @@
 #include <Adafruit_Sensor.h>
 #include <Adafruit_BMP280.h>
 #include <SPI.h>
+#include <SD.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 
@@ -16,6 +17,8 @@ const unsigned long TEMP_INTERVAL = 2000; // Interval for temperature readings i
 int sampleIndex = 0; // starts at 0, will be used to keep track of which sample slot to write to in the samples array
 const int NUM_SAMPLES = 10; // Number of samples to average for temperature readings
 float samples[NUM_SAMPLES];
+
+#define SD_CS 5
 
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
@@ -69,14 +72,44 @@ float getAverageTemperature() {
   }
   return sum / NUM_SAMPLES;
 }
+void LogEvent(String eventName){
+  File dataFile = SD.open("/datalog.csv", FILE_APPEND); // opens the same datalog.csv file but adds another row of data so it doesnt erase the header and previous data
+  if (dataFile) { // if the file is opened successfully, write the current time in seconds and the event name to the next row of the csv file on the SD card
+    dataFile.print(millis() /1000); // writes the current time in seconds
+    dataFile.print(","); // adds a comma to separate the time and event name in the csv file
+    dataFile.println(eventName); // writes the event name to the next column
+    dataFile.close();
+    Serial.println("Logged:" + eventName);
+  } else {
+    Serial.println("Error opening datalog.csv");
+}
+}
 
-void setup(){
+void setup() {
+
+ Serial.begin(115200);
+  SPI.begin(18, 19, 23, SD_CS);
+  if (!SD.begin(SD_CS, SPI, 1000000)) {
+    Serial.println("Card failed, or not present");
+  }
+  else {
+    Serial.println("SD Card initialized.");
+  }
+
+  File dataFile = SD.open("/datalog.csv", FILE_WRITE); // creates a new file called data.csv on the SD card and opens it for writing. If the file already exists, it will be overwritten.
+  if (dataFile) { // if the file is opened successfully, write the column titles to the first row of the csv file on the SD card
+    dataFile.println("Time(s),Event"); // writes the column titles to the first row of the csv file on the SD card
+    dataFile.close(); // saves the file and closes it
+    Serial.println("CSV header has been written to the SD card.");
+  } else {
+      Serial.println("Error opening datalog.csv");
+    }
+    
 
   analogReadResolution(12); // reads a value from 0 to 4095 (2^12 - 1)
   analogSetAttenuation(ADC_11db); // lets the pin read the 0 to 3.3V range
   ledcAttach(FAN_LED_PIN, PWM_FREQ, PWM_RES); // which physical pin the PWM signal outputs to, how fast the pin goes on and off, "brightness scale"
 
-  Serial.begin(115200);
   Wire.begin();
   Serial.println("I2C Started");
   Serial.println("Program Started");
@@ -97,6 +130,7 @@ void setup(){
   display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
   display.display();
+
 }
 
 void loop(){
@@ -141,9 +175,9 @@ void loop(){
       fanSpeed = 0; // the room is empty or the average temperature is below the setpoint, so turn fan off
   }
     ledcWrite(FAN_LED_PIN, fanSpeed); // sends the 0-255 value to GPIO of LED to set the LED's brightness, which is the same as the fan speed in this case
-    Serial.print("SetPoint: ");
-    Serial.print(setPoint);
-    Serial.print(" C, Fan Speed: ");
-    Serial.println(fanSpeed);
+   // Serial.print("SetPoint: ");
+    //Serial.print(setPoint);
+    //Serial.print(" C, Fan Speed: ");
+    //Serial.println(fanSpeed);
   }
-}
+    }
