@@ -30,8 +30,8 @@ Adafruit_SSD1306 display(
   OLED_MOSI,
   OLED_CLK,
   OLED_DC,
-  OLED_CS,
-  OLED_RESET
+  OLED_RESET,
+  OLED_CS
 );
 
 void takesSamples() {
