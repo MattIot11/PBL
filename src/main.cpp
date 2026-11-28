@@ -9,11 +9,16 @@
 //global variables
 Adafruit_BMP280 bmp;
 float temperature;
-#define SCREEN_WIDTH 128
-#define SCREEN_HEIGHT 64
+float averageTemperature = 0.0;
+
 unsigned long lastTempTime = 0;
 const unsigned long TEMP_INTERVAL = 2000; // Interval for temperature readings in milliseconds
-int sampleIndex = 0;
+int sampleIndex = 0; // starts at 0, will be used to keep track of which sample slot to write to in the samples array
+const int NUM_SAMPLES = 10; // Number of samples to average for temperature readings
+float samples[NUM_SAMPLES];
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
 
 #define OLED_MOSI 23 //These pins are set directly from lab 6, it may be changed.
 #define OLED_CLK 18
@@ -21,8 +26,13 @@ int sampleIndex = 0;
 #define OLED_CS 16
 #define OLED_RESET 4
 
-const int NUM_SAMPLES = 10; // Number of samples to average for temperature readings
-float samples[NUM_SAMPLES];
+#define POT_PIN 34
+#define FAN_LED_PIN 27
+const int PWM_FREQ = 5000; // so led doesnt flicker, 5kHz is a good freq for pwm
+const int PWM_RES = 8; // 8-bit res means pwm value can be from 0 to 255
+unsigned long lastFanTime = 0; //starts at 0, will be used to check if its been 100ms since last fan control block
+const unsigned long FAN_INTERVAL = 100; // fan control block runs every 100ms
+bool isOccupied = false; // change to false to test empty room
 
 Adafruit_SSD1306 display(
   SCREEN_WIDTH,
@@ -61,6 +71,11 @@ float getAverageTemperature() {
 }
 
 void setup(){
+
+  analogReadResolution(12); // reads a value from 0 to 4095 (2^12 - 1)
+  analogSetAttenuation(ADC_11db); // lets the pin read the 0 to 3.3V range
+  ledcAttach(FAN_LED_PIN, PWM_FREQ, PWM_RES); // which physical pin the PWM signal outputs to, how fast the pin goes on and off, "brightness scale"
+
   Serial.begin(115200);
   Wire.begin();
   Serial.println("I2C Started");
@@ -102,12 +117,33 @@ void loop(){
 
     // display room status on OLED over here
 
-    float averageTemperature = getAverageTemperature();
+    averageTemperature = getAverageTemperature();
     display.clearDisplay();
     display.setCursor(0, 0);
     display.println("Average Temp:");
     display.print(averageTemperature, 1);
     display.println("C");
     display.display();
+
+  }
+
+  if (currentMillis - lastFanTime >= FAN_INTERVAL) {
+      lastFanTime = currentMillis; // resets the LastFanTime to the current time so it can start counting to 100ms again
+      int potValue = analogRead(POT_PIN); //saves the raw 0-4095 pot value to potValue
+      int setPoint = map(potValue, 0, 4095, 18, 30); // converts 0-4095 pot value into a setpoint temperature range of 18-30 degrees)
+      int fanSpeed = 0;
+    
+  if (isOccupied && averageTemperature > setPoint) {
+      float diff = averageTemperature - setPoint; // takes the difference between average temp ans the setpoint temp
+      fanSpeed = (int)(diff * 51); // takes the diff and multiplies it by 51 because 255/5 = 51. 5 is the gap at which the fan speed will be maxed at 255. Every 1 degree above the setpoint will increase the fan speed by 51, so at 5 degrees above the setpoint, the fan speed will be 255.
+      fanSpeed = constrain(fanSpeed, 0, 255); // if difference is 6 degrees 6*51 =306, which is above 255, so this line constrains the fan speed to a max of 255
+  } else {
+      fanSpeed = 0; // the room is empty or the average temperature is below the setpoint, so turn fan off
+  }
+    ledcWrite(FAN_LED_PIN, fanSpeed); // sends the 0-255 value to GPIO of LED to set the LED's brightness, which is the same as the fan speed in this case
+    Serial.print("SetPoint: ");
+    Serial.print(setPoint);
+    Serial.print(" C, Fan Speed: ");
+    Serial.println(fanSpeed);
   }
 }
