@@ -47,7 +47,7 @@ Adafruit_SSD1306 display(
   OLED_CS
 );
 
-void takesSamples() {
+void takesSamples() { //lab 11 arrays and for loops
   temperature = bmp.readTemperature();
   samples[sampleIndex] = temperature; //saves the read temp to the samples array at the sanple index slot which starts at 0 and goes up to 9.
   sampleIndex++; // writes to slot 0 to 1 to 2 to 3 ...
@@ -56,8 +56,8 @@ void takesSamples() {
   }
 }
 
-void printSamples() {
-  for (int i = 0; i < NUM_SAMPLES; i++) { // dont think i need this, but just in case, lab 11 arrays
+void printSamples() { //lab 11 arrays and for loops
+  for (int i = 0; i < NUM_SAMPLES; i++) {
   Serial.print("sample[");
   Serial.print(i);
   Serial.print("]= ");
@@ -65,14 +65,14 @@ void printSamples() {
   }
 }
 
-float getAverageTemperature() {
+float getAverageTemperature() { //lab 11 arrays and for loops
   float sum = 0;
   for (int i = 0; i < NUM_SAMPLES; i++) {
     sum = sum + samples[i];
   }
   return sum / NUM_SAMPLES;
 }
-void LogEvent(String eventName){
+void LogEvent(String eventName){ //lab 5 and the esspresif reference for FILE_APPEND
   File dataFile = SD.open("/datalog.csv", FILE_APPEND); // opens the same datalog.csv file but adds another row of data so it doesnt erase the header and previous data
   if (dataFile) { // if the file is opened successfully, write the current time in seconds and the event name to the next row of the csv file on the SD card
     dataFile.print(millis() /1000); // writes the current time in seconds
@@ -88,14 +88,14 @@ void LogEvent(String eventName){
 void setup() {
 
  Serial.begin(115200);
-  SPI.begin(18, 19, 23, SD_CS);
+  SPI.begin(18, 19, 23, SD_CS); //esp32 specific syntax from references
   if (!SD.begin(SD_CS, SPI, 1000000)) {
     Serial.println("Card failed, or not present");
   }
   else {
     Serial.println("SD Card initialized.");
   }
-
+  // code used in lab 5
   File dataFile = SD.open("/datalog.csv", FILE_WRITE); // creates a new file called data.csv on the SD card and opens it for writing. If the file already exists, it will be overwritten.
   if (dataFile) { // if the file is opened successfully, write the column titles to the first row of the csv file on the SD card
     dataFile.println("Time(s),Event"); // writes the column titles to the first row of the csv file on the SD card
@@ -105,16 +105,16 @@ void setup() {
       Serial.println("Error opening datalog.csv");
     }
     
-
+  //lab 12 ADC
   analogReadResolution(12); // reads a value from 0 to 4095 (2^12 - 1)
   analogSetAttenuation(ADC_11db); // lets the pin read the 0 to 3.3V range
   ledcAttach(FAN_LED_PIN, PWM_FREQ, PWM_RES); // which physical pin the PWM signal outputs to, how fast the pin goes on and off, "brightness scale"
 
-  Wire.begin();
+  Wire.begin(); //lab 6 environmental monitoring using I2C
   Serial.println("I2C Started");
   Serial.println("Program Started");
 
-  if (bmp.begin(0x76)) {
+  if (bmp.begin(0x76)) { //lab 6 to initialize bmp sensor
     Serial.println("BMP280 Found at 0x76");
   }
   else if (bmp.begin(0x77))
@@ -125,7 +125,7 @@ void setup() {
     Serial.println("BMP280 Not Found");
   }
 
-  display.begin(SSD1306_SWITCHCAPVCC);
+  display.begin(SSD1306_SWITCHCAPVCC); //lab 6 OLED code to set up OLED
   display.clearDisplay();
   display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
@@ -135,7 +135,7 @@ void setup() {
 
 void loop(){
 
-  unsigned long currentMillis = millis();
+  unsigned long currentMillis = millis(); //lab 12 ADC
   if (currentMillis - lastTempTime >= TEMP_INTERVAL) { //does the current time - the lasttemptime which is 0 and says if its been 2 seconds since last read
     lastTempTime = currentMillis; //resets the lasttemptime to the current time so it can start counting again
     takesSamples(); // already have bmp.readTemperature() in takesSamples() so no need to do it again here
@@ -161,7 +161,7 @@ void loop(){
 
   }
 
-  if (currentMillis - lastFanTime >= FAN_INTERVAL) {
+  if (currentMillis - lastFanTime >= FAN_INTERVAL) { // lab 12 ADC
       lastFanTime = currentMillis; // resets the LastFanTime to the current time so it can start counting to 100ms again
       int potValue = analogRead(POT_PIN); //saves the raw 0-4095 pot value to potValue
       int setPoint = map(potValue, 0, 4095, 18, 30); // converts 0-4095 pot value into a setpoint temperature range of 18-30 degrees)
