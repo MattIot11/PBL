@@ -11,9 +11,9 @@
 //#include <Adafruit_SSD1306.h>
 
 //Part 6 Libraries
-#include <WiFi.h>
-#include <WebServer.h>
-#include <ArduinoJson.h>
+//#include <WiFi.h>
+//#include <WebServer.h>
+//#include <ArduinoJson.h>
 
 //Part 1 global Variables
 #define RFID_SS 5
@@ -34,6 +34,8 @@ bool indicatorOn = false;
 String lastUID = "";
 unsigned long lastScanTime = 0;
 
+String roomState; //Occupied or free
+
 //Part 2 global variables
 //Adafruit_BMP280;
 //float temperature;
@@ -46,8 +48,14 @@ unsigned long lastScanTime = 0;
 //#define OLED_CS 10
 //#define OLED_RESET 8
 
+//Part 4 global variables
+//#define BUTTON 32
+//volatile bool buttonFlag = false;
+//volatile unsigned long lastinterrupt = 0;
+//int pressCount = 0;
+
 //Part 6 global variables
-WebServer server(80);
+//WebServer server(80);
 
 //Part 1 Functions
 String getUID() //Needed to convert binary value into a UID; does not need to be changed
@@ -97,7 +105,9 @@ void allIndicatorsOff() //Needed
 void onAccessGranted() //Needed for authorized cards & to inidcated room is occupied
 {
   Serial.println("ACCESS GRANTED:AUTHORIZED CARD");
-  Serial.println("ROOM IS OCCUPIED");
+  Serial.println("ROOM IS:");
+  roomState = "OCCUPIED";
+  Serial.println(roomState);
   allIndicatorsOff();
   digitalWrite(GREEN_LED, HIGH);
   digitalWrite(RED_LED, LOW);
@@ -107,7 +117,9 @@ void onAccessGranted() //Needed for authorized cards & to inidcated room is occu
 void onAccessDenied() //Needed for unathourized cards
 {
   Serial.println("ACCESS DENIED:UNAUTHORIZED CARD");
-  //Serial.println("ROOM IS FREE");
+  //Serial.println("ROOM IS:");
+  roomState = "Free";
+  Serial.println(roomstate);
   allIndicatorsOff();
   int count = 1;
   for(int i = 0; i < count; i++)
@@ -152,6 +164,36 @@ void onCardScanned(String uid)
   }
 }
 
+//Part 4 functions
+//void on button pressed() {
+//pressCount++;
+//Serial.print("Button pressed(interrupt). count = ");
+//Serial.print(pressCount);
+//}
+
+//void IRAM_ATTR button_ISR() {
+//if (millis() - lastinterrupt > 200)
+ //{
+   //lastinterrupt = millis();
+   //buttonFlag = true;
+ //}
+//}
+
+//void helpWanted() {
+//Serial.println("Scan your card on the MFRC255");
+//}
+
+//byte setByte()
+//{
+//byte value = 0;
+//bool roomState;
+//bool room temp
+//if (digital read(32) == LOW)
+// {
+     //roomState = HIGH
+     //room temp = HIGH;
+ //}
+//}
 
 
 void setup(){
@@ -187,8 +229,8 @@ void setup(){
   //}
 
   //Part 6 Setup() code
-  server.begin()
-  Serial.println("Web Server Started");
+  //server.begin();
+  //Serial.println("Web Server Started");
 }
 
 void loop(){
