@@ -35,6 +35,7 @@ String lastUID = "";
 unsigned long lastScanTime = 0;
 
 String roomState; //Occupied or free
+#define BUTTON_A 32
 
 //Part 2 global variables
 //Adafruit_BMP280;
@@ -49,10 +50,12 @@ String roomState; //Occupied or free
 //#define OLED_RESET 8
 
 //Part 4 global variables
-//#define BUTTON 32
-//volatile bool buttonFlag = false;
-//volatile unsigned long lastinterrupt = 0;
-//int pressCount = 0;
+#define BUTTON_B 33
+volatile bool buttonFlag = false;
+volatile unsigned long lastinterrupt = 0;
+int pressCount = 0;
+
+float temperature;
 
 //Part 6 global variables
 //WebServer server(80);
@@ -110,27 +113,18 @@ void onAccessGranted() //Needed for authorized cards & to inidcated room is occu
   Serial.println(roomState);
   allIndicatorsOff();
   digitalWrite(GREEN_LED, HIGH);
-  digitalWrite(RED_LED, LOW);
-  //startIndicatorTimer(2000);
 }
 
 void onAccessDenied() //Needed for unathourized cards
 {
   Serial.println("ACCESS DENIED:UNAUTHORIZED CARD");
-  //Serial.println("ROOM IS:");
-  roomState = "Free";
-  Serial.println(roomstate);
   allIndicatorsOff();
-  int count = 1;
-  for(int i = 0; i < count; i++)
+  for(int i = 0; i < 4; i++)
   {
-    count++;
     digitalWrite(RED_LED, HIGH);
     delay(1000);
     digitalWrite(RED_LED, LOW);
     delay(1000);
-    digitalWrite(GREEN_LED,LOW);
-    //startIndicatorTimer(1000);
   }
 } 
 
@@ -138,21 +132,15 @@ void onTimerExpired()
 {
   allIndicatorsOff();
   indicatorOn = false;
-  //Serial.println("ROOM IS FREE");
 }
 
 void onCardScanned(String uid)
 {
-  if (uid == lastUID && millis() - lastScanTime < 2000)
-  {
-    //Serial.println("Repeat ignored");
-    return;
-  }
   lastUID = uid;
   lastScanTime = millis();
 
- // Serial.print("Card UID: ");
-  //Serial.println(uid);
+  Serial.print("Card UID: ");
+  Serial.println(uid);
 
   if (isAuthorized(uid) == true)
   {
@@ -163,67 +151,86 @@ void onCardScanned(String uid)
     onAccessDenied();
   }
 }
+void leavingRoom() 
+{
+  if(digitalRead(BUTTON_A) == LOW) {
+    Serial.print("ROOM IS:");
+    roomState = "FREE";
+    Serial.print(roomState);
+    Serial.print(",TAP A CARD");
+  }
+}
 
 //Part 4 functions
-//void on button pressed() {
-//pressCount++;
-//Serial.print("Button pressed(interrupt). count = ");
-//Serial.print(pressCount);
-//}
+void onButtonPressed() {
+pressCount++;
+Serial.print("Button pressed(interrupt). count = ");
+Serial.print(pressCount);
+}
 
-//void IRAM_ATTR button_ISR() {
-//if (millis() - lastinterrupt > 200)
- //{
-   //lastinterrupt = millis();
-   //buttonFlag = true;
- //}
-//}
+void IRAM_ATTR buttonB_ISR() {
+if (millis() - lastinterrupt > 200)
+ {
+   lastinterrupt = millis();
+   buttonFlag = true;
+ }
+}
 
-//void helpWanted() {
-//Serial.println("Scan your card on the MFRC255");
-//}
+void helpWanted() {
+Serial.println("Scan your card on the MFRC255");
+}
 
-//byte setByte()
-//{
-//byte value = 0;
-//bool roomState;
-//bool room temp;
-//if (digital read(32) == LOW)
-// {
-     //roomState = HIGH;
-     //room temp = HIGH;
- //}
-//}
-//else {
-//roomState = LOW;
-//room temp = LOW;
-//}
+byte setByte()
+{
+  byte value = 0;
+  bool roomStatus;
+  bool roomTemp;
+if (roomState == "OCCUPIED")
+ {
+     roomStatus = HIGH;
+ }
+else 
+{
+  roomStatus = LOW;
+}
+if(temperature > 20) 
+{
+  roomTemp == HIGH;
+}
+else {
+roomTemp == LOW;
+}
 
-//value |= (roomTemp)<<0;
-//value |= (roomState)<<1;
-//value |= (digital read(32))<<2:
-//return value;
+value |= (roomStatus) << 0;
+value |= (roomTemp) << 1;
+value |= (digitalRead(BUTTON_B)) << 2;
+return value;
+}
 
 void printBinary3(byte value)
 {
-for(into i=2; i>=0; i--)
-{
-Serial.println((value>>i)&1);
+  for(int i=2; i>=0; i--)
+  {
+    Serial.println((value>>i)&1);
+  }
 }
 
 void setup(){
 
 //Part 1 Setup() code
   Serial.begin(115200);
-  Serial.println("Program Started");
 
   // RFID code
   SPI.begin();
   rfid.PCD_Init();
   delay(10);
   rfid.PCD_DumpVersionToSerial();
-  Serial.println("Room is free");
+  Serial.println("ROOM IS:");
+  roomState = "FREE";
+  Serial.print(roomState);
+  Serial.println(",TAP A CARD");
 
+  pinMode(BUTTON_A,INPUT_PULLUP);
   pinMode(GREEN_LED, OUTPUT);
   pinMode(RED_LED, OUTPUT);
 
@@ -244,8 +251,8 @@ void setup(){
   //}
 
 //Part 4 Setup() code
-//pinMode(32,INPUT_PULLUP);
-//attachInterrupt(digitalPinto 00interrupt(32),button_ISR,FALLING);
+pinMode(BUTTON_B,INPUT_PULLUP);
+attachInterrupt(digitalPinToInterrupt(BUTTON_B),buttonB_ISR,FALLING);
 
   //Part 6 Setup() code
   //server.begin();
@@ -263,12 +270,14 @@ if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true)
   rfid.PICC_HaltA();
   rfid.PCD_StopCrypto1();
 }
+leavingRoom();
 
 //Timer
 if (indicatorOn == true && millis() - indicatorStart >= indicatorTime)
 {
   onTimerExpired();
 }
+
 
   //Part 2 loop() code
  // temperature = bmp.readTemperature();
@@ -277,16 +286,16 @@ if (indicatorOn == true && millis() - indicatorStart >= indicatorTime)
  // Serial.println(" C");
 
 //Part 4 loop() code
-//if(buttonFlag == true)
-//{
-//buttonFlag = false;
-//helpWanted();
-//}
-////byte value = setByte();
-//byte result = value &0b100;
-//Serial.println("byte value");
-//printBinary3(value);
-//Serial.println("\nResult value")
-//printBinary3(result);
-//delay(500);
-//}
+if(buttonFlag == true)
+{
+  buttonFlag = false;
+  helpWanted();
+}
+byte value = setByte();
+byte result = value &0b100;
+Serial.println("byte value");
+printBinary3(value);
+Serial.println("\nResult value");
+printBinary3(result);
+delay(1000);
+}
