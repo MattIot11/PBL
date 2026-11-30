@@ -187,14 +187,29 @@ void onCardScanned(String uid)
 //{
 //byte value = 0;
 //bool roomState;
-//bool room temp
+//bool room temp;
 //if (digital read(32) == LOW)
 // {
-     //roomState = HIGH
+     //roomState = HIGH;
      //room temp = HIGH;
  //}
 //}
+//else {
+//roomState = LOW;
+//room temp = LOW;
+//}
 
+//value |= (roomTemp)<<0;
+//value |= (roomState)<<1;
+//value |= (digital read(32))<<2:
+//return value;
+
+void printBinary3(byte value)
+{
+for(into i=2; i>=0; i--)
+{
+Serial.println((value>>i)&1);
+}
 
 void setup(){
 
@@ -228,6 +243,10 @@ void setup(){
   //  Serial.println("BMP280 Not Found");
   //}
 
+//Part 4 Setup() code
+//pinMode(32,INPUT_PULLUP);
+//attachInterrupt(digitalPinto 00interrupt(32),button_ISR,FALLING);
+
   //Part 6 Setup() code
   //server.begin();
   //Serial.println("Web Server Started");
@@ -257,4 +276,17 @@ if (indicatorOn == true && millis() - indicatorStart >= indicatorTime)
  // Serial.print(temperature);
  // Serial.println(" C");
 
-}
+//Part 4 loop() code
+//if(buttonFlag == true)
+//{
+//buttonFlag = false;
+//helpWanted();
+//}
+////byte value = setByte();
+//byte result = value &0b100;
+//Serial.println("byte value");
+//printBinary3(value);
+//Serial.println("\nResult value")
+//printBinary3(result);
+//delay(500);
+//}
