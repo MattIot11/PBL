@@ -178,6 +178,7 @@ if (millis() - lastinterrupt > 200)
 
 void helpWanted() {
 Serial.println("Scan your card on the MFRC255");
+Serial.println("When you want to leave, Push BUTTON_A");
 }
 
 byte setByte()
@@ -203,7 +204,7 @@ roomTemp == LOW;
 
 value |= (roomStatus) << 0;
 value |= (roomTemp) << 1;
-value |= (digitalRead(BUTTON_B)) << 2;
+value |= !digitalRead(BUTTON_B) << 2;
 return value;
 }
 
@@ -297,5 +298,5 @@ Serial.println("byte value");
 printBinary3(value);
 Serial.println("\nResult value");
 printBinary3(result);
-delay(1000);
+delay(800);
 }
