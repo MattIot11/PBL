@@ -108,7 +108,7 @@ void setup() {
   //lab 12 ADC
   analogReadResolution(12); // reads a value from 0 to 4095 (2^12 - 1)
   analogSetAttenuation(ADC_11db); // lets the pin read the 0 to 3.3V range
-  ledcAttach(FAN_LED_PIN, PWM_FREQ, PWM_RES); // which physical pin the PWM signal outputs to, how fast the pin goes on and off, "brightness scale"
+  ledcAttach(FAN_LED_PIN, PWM_FREQ, PWM_RES); // which physical pin the PWM signal outputs to, how fast the pin goes on and off, "brightness scale" of 0-255 for 8-bit resolution
 
   Wire.begin(); //lab 6 environmental monitoring using I2C
   Serial.println("I2C Started");
