@@ -13,7 +13,7 @@
 //Part 6 Libraries
 //#include <WiFi.h>
 //#include <WebServer.h>
-//#include <ArduinoJson.h>
+#include <ArduinoJson.h>
 
 //Part 1 global Variables
 #define RFID_SS 5
@@ -158,6 +158,7 @@ void leavingRoom()
     roomState = "FREE";
     Serial.print(roomState);
     Serial.print(",TAP A CARD");
+    digitalWrite(GREEN_LED,LOW);
   }
 }
 
@@ -214,6 +215,21 @@ void printBinary3(byte value)
   {
     Serial.println((value>>i)&1);
   }
+}
+
+//Part 6 functions 
+void send report(String roomState,float average temperature, int fanSpeed,byte value)
+{
+
+JsonDocument report;
+report ["device"] = "esp32-PBL";
+report ["room"] = roomState;
+report ["average_temp"] = averageTemperature;
+report ["fan_level"] = fanSpeed;
+report ["status_byte"] = value;
+
+serializeJsonPretty(report,Serial);
+Serial.println();
 }
 
 void setup(){
@@ -299,4 +315,10 @@ printBinary3(value);
 Serial.println("\nResult value");
 printBinary3(result);
 delay(800);
+
+//Part 6 loop() code
+sendReport(roomState,averageTemperature,fanSpeed,value);
+
+
+
 }
