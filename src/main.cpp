@@ -218,7 +218,7 @@ void printBinary3(byte value)
 }
 
 //Part 6 functions 
-void send report(String roomState,float average temperature, int fanSpeed,byte value)
+void send report(String roomState,float averageTemperature, int fanSpeed,byte value)
 {
 
 JsonDocument report;
