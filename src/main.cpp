@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-
- 
-=======
 #include <Arduino.h>
 #include <Wire.h>
 #include <Adafruit_Sensor.h>
@@ -184,4 +180,3 @@ void loop(){
     //Serial.println(fanSpeed);
   }
     }
->>>>>>> George
