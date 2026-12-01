@@ -59,6 +59,8 @@ float temperature;
 
 //Part 6 global variables
 //WebServer server(80);
+float averageTemperature = 0.0;
+int fanSpeed =0;
 
 //Part 1 Functions
 String getUID() //Needed to convert binary value into a UID; does not need to be changed
@@ -218,15 +220,15 @@ void printBinary3(byte value)
 }
 
 //Part 6 functions 
-void send report(String roomState,float averageTemperature, int fanSpeed,byte value)
+void sendReport(String roomState,float averageTemperature, int fanSpeed,byte value)
 {
 
 JsonDocument report;
-report ["device"] = "esp32-PBL";
-report ["room"] = roomState;
-report ["average_temp"] = averageTemperature;
-report ["fan_level"] = fanSpeed;
-report ["status_byte"] = value;
+report["device"] = "esp32-PBL";
+report["room"] = roomState;
+report["average_temp"] = averageTemperature;
+report["fan_level"] = fanSpeed;
+report["status_byte"] = value;
 
 serializeJsonPretty(report,Serial);
 Serial.println();
