@@ -11,8 +11,8 @@
 //#include <Adafruit_SSD1306.h>
 
 //Part 6 Libraries
-//#include <WiFi.h>
-//#include <WebServer.h>
+#include <WiFi.h>
+#include <WebServer.h>
 #include <ArduinoJson.h>
 
 //Part 1 global Variables
