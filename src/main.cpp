@@ -1,425 +1,528 @@
 #include <Arduino.h>
+#include <FS.h>
+#include <SD.h>
+#include <SPI.h>
+
+#include <MFRC522.h>
+
 #include <Wire.h>
 #include <Adafruit_Sensor.h>
 #include <Adafruit_BMP280.h>
-#include <SPI.h>
-#include <SD.h>
-#include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
-#include <MFRC522.h>
+#include <Adafruit_GFX.h>
 
-//Part 6 Libraries
-#include <WiFi.h>
-#include <WebServer.h>
 #include <ArduinoJson.h>
-//global variables
+//#include <WiFi.h>
+//#include <WebServer.h>
+
+//const char* ssid ="iotPBL2026"
+//const char* password ="DaswonEET2026"
+
+//WebServer sever(80);
+
+
+
+#define RFID_SS 5
+#define RFID_RST 27
+
+MFRC522 rfid(RFID_SS, RFID_RST);
+
 Adafruit_BMP280 bmp;
 float temperature;
 float averageTemperature = 0.0;
 
 unsigned long lastTempTime = 0;
-const unsigned long TEMP_INTERVAL = 2000; // Interval for temperature readings in milliseconds
-int sampleIndex = 0; // starts at 0, will be used to keep track of which sample slot to write to in the samples array
-const int NUM_SAMPLES = 10; // Number of samples to average for temperature readings
+const unsigned long TEMP_INTERVAL = 2000;
+int sampleIndex = 0;
+const int NUM_SAMPLES = 10;
 float samples[NUM_SAMPLES];
 
-#define SD_CS 15
+String authorizedUIDs[]={"C0CBA45F"};
+int numAuthorized = 1;
+
+#define GREEN_LED 25
+#define RED_LED 32
+
+String lastUID = "";
+int uidCount =0;
+
+String roomState;
 
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 
-#define OLED_MOSI 23
-#define OLED_CLK 18
+#define OLED_MOSI 13
+#define OLED_CLK 14
 #define OLED_DC 17
-#define OLED_CS 2
-#define OLED_RESET 4
+#define OLED_CS 15
+#define OLED_RESET 16
+
+Adafruit_SSD1306 display (
+SCREEN_WIDTH,
+SCREEN_HEIGHT,
+OLED_MOSI,
+OLED_CLK,
+OLED_DC,
+OLED_RESET,
+OLED_CS
+
+);
 
 #define POT_PIN 34
-#define FAN_LED_PIN 27
-const int PWM_FREQ = 5000; // so led doesnt flicker, 5kHz is a good freq for pwm
-const int PWM_RES = 8; // 8-bit res means pwm value can be from 0 to 255
-unsigned long lastFanTime = 0; //starts at 0, will be used to check if its been 100ms since last fan control block
-const unsigned long FAN_INTERVAL = 100; // fan control block runs every 100ms
+#define FAN_LED_PIN 26
 
+const int PWM_FREQ = 5000;
+const int PWM_RES = 8;
+unsigned long lastFanTime = 0;
+const unsigned long FAN_INTERVAL = 100;
 
-#define RFID_SS 5
-#define RFID_RST 21
-
-MFRC522 rfid(RFID_SS,RFID_RST);
-
-String authorizedUIDs[] = {"C0 CB A4 5F"}; //Authourized UID
-int numAuthorized = 1; //Number of authourized UIDs
-
-#define GREEN_LED 25
-#define RED_LED 26
-
-
-String lastUID = "";
-unsigned long lastScanTime = 0;
-
-String roomState; //Occupied or free
-#define BUTTON_A 32
-
-
-//Part 4 global variables
 #define BUTTON_B 33
+#define SD_CS 4
+
+#define BUZZER_PIN 12
+
 volatile bool buttonFlag = false;
 volatile unsigned long lastinterrupt = 0;
 int pressCount = 0;
 
-//WebServer server(80);
+int fanSpeed;
 
-Adafruit_SSD1306 display(
-  SCREEN_WIDTH,
-  SCREEN_HEIGHT,
-  OLED_MOSI,
-  OLED_CLK,
-  OLED_DC,
-  OLED_RESET,
-  OLED_CS
-);
-//Matthew functions
-String getUID() //Needed to convert binary value into a UID; does not need to be changed
-{
-  String uid = "";
-  for (byte i = 0; i < rfid.uid.size; i++)
-  {
-    if (rfid.uid.uidByte[i] < 0x10)
+String getUID () {
+    String uid = "";
+   for (byte i = 0; i < rfid.uid.size; i++)
     {
-      uid = uid + "0";
+        if (rfid.uid.uidByte[i] < 0x10)
+         {
+    
+            uid = uid + "0";
+         }
+ uid = uid + String(rfid.uid.uidByte[i], HEX);
+      if (i < rfid.uid.size - 1)
+        {
+            uid = uid + "";
+          }
     }
-    uid = uid + String(rfid.uid.uidByte[i], HEX);
-    if (i < rfid.uid.size - 1)
+    uid.toUpperCase();
+    return uid;
+    }
+
+bool isAuthorized(String uid)
+{
+    for(int i=0; i < numAuthorized; i++)
     {
-      uid = uid + " ";
+        if(uid == authorizedUIDs[i])
+        {
+            uidCount++;
+            return true;
+        }
     }
-  }
-  uid.toUpperCase();
-  return uid;
+    
+    return false;
 }
 
-bool isAuthorized(String uid) //Needed
+
+void allIndicatorsOff()
 {
-  for (int i = 0; i < numAuthorized; i++)
-  {
-    if (uid == authorizedUIDs[i])
+    digitalWrite(GREEN_LED,LOW);
+    digitalWrite(RED_LED,LOW);
+    digitalWrite(BUZZER_PIN,LOW);
+    
+}
+
+void onAccessGranted()
+{
+Serial.println("ACCESS GRANTED:AUTHORIZED CARD");
+roomState = "OCCUPIED";
+allIndicatorsOff();
+digitalWrite(GREEN_LED, HIGH);
+if (uidCount == 1)
     {
-      return true;
+LogEvent("check-in");
+        }
+     
+}
+
+void onAccessDenied()
+{
+Serial.println("ACCESS DENIED:UNAUTHORIZED CARD");
+ 
+digitalWrite(BUZZER_PIN,HIGH);
+delay(500);
+digitalWrite(BUZZER_PIN,LOW);
+    
+for (int i = 0; i < 4; i++)
+{
+digitalWrite(RED_LED,HIGH);
+delay(1000);
+digitalWrite(RED_LED,LOW);
+delay(1000);
     }
-  }
-  return false;
-}
-
-
-void allIndicatorsOff() //Needed
-{
-  digitalWrite(GREEN_LED, LOW);
-  digitalWrite(RED_LED, LOW);
-}
-
-void onAccessGranted() //Needed for authorized cards & to inidcated room is occupied
-{
-  Serial.println("ACCESS GRANTED:AUTHORIZED CARD");
-  Serial.println("ROOM IS:");
-  roomState = "OCCUPIED";
-  Serial.println(roomState);
-  allIndicatorsOff();
-  digitalWrite(GREEN_LED, HIGH);
-}
-
-void onAccessDenied() //Needed for unathourized cards
-{
-  Serial.println("ACCESS DENIED:UNAUTHORIZED CARD");
-  allIndicatorsOff();
-  for(int i = 0; i < 4; i++)
-  {
-    digitalWrite(RED_LED, HIGH);
-    delay(1000);
-    digitalWrite(RED_LED, LOW);
-    delay(1000);
-  }
-} 
-
-void onTimerExpired()
-{
-  allIndicatorsOff();
-  indicatorOn = false;
+    
 }
 
 void onCardScanned(String uid)
 {
-  lastUID = uid;
-
-  Serial.print("Card UID: ");
-  Serial.println(uid);
-
-  if (isAuthorized(uid) == true)
-  {
-    onAccessGranted();
-  }
-  else
-  {
-    onAccessDenied();
-  }
+ 
+    
+   lastUID = uid;
+    
+    Serial.print("Card uid:");
+    Serial.println(uid);
+   
+    
+    if(isAuthorized(uid) == true)
+   {
+     
+        onAccessGranted();
+        
+               
+       }
+    
+      else
+       {
+        onAccessDenied();
+            
+       }
+   
 }
-void leavingRoom() 
+
+void secondScan() {
+    if (uidCount == 2)
+    { 
+            
+        roomState = "FREE";
+        digitalWrite(GREEN_LED,LOW);
+        uidCount=0;
+        LogEvent("check-out");  
+    }
+}
+
+void freeOrOcc ()
 {
-  if(digitalRead(BUTTON_A) == LOW) {
-    Serial.print("ROOM IS:");
-    roomState = "FREE";
-    Serial.print(roomState);
-    Serial.print(",TAP A CARD");
-    digitalWrite(GREEN_LED,LOW);
-  }
+    if (roomState == "OCCUPIED")
+    {
+        Serial.print("ROOM IS:");
+        Serial.print(roomState);
+        Serial.print(",COME BACK LATER");
+    }
+    
+    else {
+        Serial.print("ROOM IS:");
+        Serial.print(roomState);
+        Serial.print(",TAP A CARD");
+    }
 }
 
-//Part 4 functions
+void takeSamples() {
+    temperature = bmp.readTemperature();
+    samples[sampleIndex] = temperature;
+    sampleIndex++;
+    if (sampleIndex >= NUM_SAMPLES)
+    {
+        sampleIndex = 0;
+    }
+}
+
+void printSamples() {
+    
+    for(int i = 0; i < NUM_SAMPLES; i++)
+    {
+        Serial.print("sample[");
+        Serial.print(i);
+        Serial.print("]=");
+        Serial.println(samples[i]);      
+    }
+}
+
+float getAverageTemperature() {
+    float sum = 0;
+    for (int i = 0; i < NUM_SAMPLES; i++)
+    {
+        sum = sum + samples[i];
+    }
+    return sum / NUM_SAMPLES;
+}
+
 void onButtonPressed() {
-pressCount++;
-Serial.print("Button pressed(interrupt). count = ");
-Serial.print(pressCount);
-}
+    pressCount++;
+    Serial.print("Button pressed(interrupt). Count=");
+    Serial.print(pressCount);
+     }
+    
+  void IRAM_ATTR buttonB_ISR()
+    {
+        if(millis() - lastinterrupt > 200)
+    {
+        lastinterrupt = millis();
+        buttonFlag = true;
+    }
+    
+    }
 
-void IRAM_ATTR buttonB_ISR() {
-if (millis() - lastinterrupt > 200)
- {
-   lastinterrupt = millis();
-   buttonFlag = true;
- }
-}
-
-void helpWanted() {
-Serial.println("Scan your card on the MFRC255");
-Serial.println("When you want to leave, Push BUTTON_A");
-}
-
-byte setByte()
+void helpWanted()
 {
-  byte value = 0;
-  bool roomStatus;
-  bool roomTemp;
-if (roomState == "OCCUPIED")
- {
-     roomStatus = HIGH;
- }
+    Serial.println("Scan your card on the MFRC255 to gain access to open the door");
+    Serial.println("Scan Your card again, when leaving");
+    Serial.println("If you need help with anything else, please wait patiently for a  staff member to come to your aid");
+    
+    digitalWrite(BUZZER_PIN,HIGH);
+    delay(500);
+    digitalWrite(BUZZER_PIN,LOW);
+}
+
+byte setByte() {
+    byte value = 0;
+    bool roomStatus;
+    bool roomTemp;
+
+if(roomState == "OCCUPIED")
+{
+    roomStatus = HIGH;
+}
+
 else 
 {
-  roomStatus = LOW;
+    roomStatus = LOW;
+    
 }
-if(temperature > 20) 
-{
-  roomTemp = HIGH;
-}
-else {
-roomTemp = LOW;
-}
-
-value |= (roomStatus) << 0;
-value |= (roomTemp) << 1;
-value |= !digitalRead(BUTTON_B) << 2;
-return value;
-}
+   if(averageTemperature > 19)
+    {
+        roomTemp = HIGH;
+        
+    }
+    
+    else{
+        roomTemp = LOW;
+    }
+     value |= (roomStatus) << 0;
+     value |= (roomTemp) << 1;
+     value |= !digitalRead(BUTTON_B) << 2;
+    return value;
+ }
 
 void printBinary3(byte value)
 {
-  for(int i=2; i>=0; i--)
-  {
-    Serial.println((value>>i)&1);
-  }
+    for(int i= 2; i>= 0; i--)
+    {
+        Serial.println((value >> i)& 1);
+    }
 }
 
-//Part 6 functions 
-void sendReport(String roomState,float averageTemperature, int fanSpeed,byte value)
+void LogEvent(String eventName) {
+    
+    File dataFile = SD.open("/datalog.csv",FILE_APPEND);
+    
+    if(dataFile) {
+        dataFile.print(millis() /1000);
+        dataFile.print(",");
+        dataFile.println(eventName);
+        dataFile.close();
+        Serial.println("Logged" + eventName);
+    }
+    
+    else {
+        Serial.println("ERROR opening datalog.csv");
+    }
+}
+
+
+void sendReport(String roomState, int averageTemperature, int fanSpeed, byte value)
 {
+    JsonDocument report;
+    report["device"] = "esp32-PBL";
+    report["room"] = roomState;
+    report["average_temp"] =averageTemperature;
+    report["fan_level"] = fanSpeed;
+    report["status_byte"] = value;
 
-JsonDocument report;
-report["device"] = "esp32-PBL";
-report["room"] = roomState;
-report["average_temp"] = averageTemperature;
-report["fan_level"] = fanSpeed;
-report["status_byte"] = value;
+    //String JsonString;
+    serializeJsonPretty(report,Serial);
+    //server.send(200,"application/Json",JsonString);
+    Serial.println();
+}
+ 
+//void handleRoot() {
+   // server.send(200,"text/html",index_html);
 
-serializeJsonPretty(report,Serial);
-Serial.println();
-}
-// George Functions
-void takesSamples() { //lab 11 arrays and for loops
-  temperature = bmp.readTemperature();
-  samples[sampleIndex] = temperature; //saves the read temp to the samples array at the sanple index slot which starts at 0 and goes up to 9.
-  sampleIndex++; // writes to slot 0 to 1 to 2 to 3 ...
-  if (sampleIndex >= NUM_SAMPLES) { //resets sample index to 0 if it goes over 9 and overwrites the oldest sample with the newest.
-    sampleIndex = 0; //resets sample back to slot 0
-  }
-}
-
-void printSamples() { //lab 11 arrays and for loops
-  for (int i = 0; i < NUM_SAMPLES; i++) {
-  Serial.print("sample[");
-  Serial.print(i);
-  Serial.print("]= ");
-  Serial.println(samples[i]);
-  }
-}
-
-float getAverageTemperature() { //lab 11 arrays and for loops
-  float sum = 0;
-  for (int i = 0; i < NUM_SAMPLES; i++) {
-    sum = sum + samples[i];
-  }
-  return sum / NUM_SAMPLES;
-}
-void LogEvent(String eventName){ //lab 5 and the esspresif reference for FILE_APPEND
-  File dataFile = SD.open("/datalog.csv", FILE_APPEND); // opens the same datalog.csv file but adds another row of data so it doesnt erase the header and previous data
-  if (dataFile) { // if the file is opened successfully, write the current time in seconds and the event name to the next row of the csv file on the SD card
-    dataFile.print(millis() /1000); // writes the current time in seconds
-    dataFile.print(","); // adds a comma to separate the time and event name in the csv file
-    dataFile.println(eventName); // writes the event name to the next column
-    dataFile.close();
-    Serial.println("Logged:" + eventName);
-  } else {
-    Serial.println("Error opening datalog.csv");
-}
-}
+//}
 
 void setup() {
+    Serial.begin(115200);
+    SPI.begin(18,19,23,SD_CS);
+    rfid.PCD_Init();
+   // WiFi.softAP(ssid,password);
+    //server.on("/",handleRoot);
+    //server.on("/report",handleReport);
+    //server.begin();
+    
 
- Serial.begin(115200);
-  SPI.begin(18, 19, 23, SD_CS); //esp32 specific syntax from references
-  rfid.PCD_Init();
-  if (!SD.begin(SD_CS, SPI, 1000000)) {
-    Serial.println("Card failed, or not present");
-  }
-  else {
-    Serial.println("SD Card initialized.");
-  }
-  rfid.PCD_Init();
-  rfid.PCD_DumpVersionToSerial();
-  Serial.println("ROOM IS:");
-  roomState = "FREE";
-  Serial.print(roomState);
-  Serial.println(",TAP A CARD");
+    byte version = rfid.PCD_ReadRegister(rfid.VersionReg);
 
-  pinMode(BUTTON_A,INPUT_PULLUP);
-  pinMode(GREEN_LED, OUTPUT);
-  pinMode(RED_LED, OUTPUT);
+    if (version == 0x00 || version == 0xFF) {
 
-//Part 4 Setup() code
-pinMode(BUTTON_B,INPUT_PULLUP);
-attachInterrupt(digitalPinToInterrupt(BUTTON_B),buttonB_ISR,FALLING);
+        Serial.print("rfid failed");
 
-  //Part 6 Setup() code
-  //server.begin();
-  //Serial.println("Web Server Started");
-  // code used in lab 5
-  File dataFile = SD.open("/datalog.csv", FILE_WRITE); // creates a new file called data.csv on the SD card and opens it for writing. If the file already exists, it will be overwritten.
-  if (dataFile) { // if the file is opened successfully, write the column titles to the first row of the csv file on the SD card
-    dataFile.println("Time(s),Event"); // writes the column titles to the first row of the csv file on the SD card
-    dataFile.close(); // saves the file and closes it
-    Serial.println("CSV header has been written to the SD card.");
-  } else {
-      Serial.println("Error opening datalog.csv");
+    }
+    else {
+        Serial.println("rfid initalized");
+        Serial.println(version, HEX);
     }
     
-  //lab 12 ADC
-  analogReadResolution(12); // reads a value from 0 to 4095 (2^12 - 1)
-  analogSetAttenuation(ADC_11db); // lets the pin read the 0 to 3.3V range
-  ledcAttach(FAN_LED_PIN, PWM_FREQ, PWM_RES); // which physical pin the PWM signal outputs to, how fast the pin goes on and off, "brightness scale" of 0-255 for 8-bit resolution
-
-  Wire.begin(); //lab 6 environmental monitoring using I2C
-  Serial.println("I2C Started");
-  Serial.println("Program Started");
-
-  if (bmp.begin(0x76)) { //lab 6 to initialize bmp sensor
-    Serial.println("BMP280 Found at 0x76");
-  }
-  else if (bmp.begin(0x77))
-  {
-    Serial.println("BMP280 Found at 0x77");
-  }
-  else {
-    Serial.println("BMP280 Not Found");
-  }
-
-  display.begin(SSD1306_SWITCHCAPVCC); //lab 6 OLED code to set up OLED
-  display.clearDisplay();
-  display.setTextSize(1);
-  display.setTextColor(SSD1306_WHITE);
-  display.display();
-
-}
-
-void loop(){
-
-  if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true)
-{
-  String uid = getUID();
-  onCardScanned(uid);
-  rfid.PICC_HaltA();
-  rfid.PCD_StopCrypto1();
-}
-leavingRoom();
-
-  unsigned long currentMillis = millis(); //lab 12 ADC
-  if (currentMillis - lastTempTime >= TEMP_INTERVAL) { //does the current time - the lasttemptime which is 0 and says if its been 2 seconds since last read
-    lastTempTime = currentMillis; //resets the lasttemptime to the current time so it can start counting again
-    takesSamples(); // already have bmp.readTemperature() in takesSamples() so no need to do it again here
-    Serial.print("Temperature: ");
-    Serial.print(temperature);
-    Serial.println(" C");
-  
-    printSamples();
-
-    Serial.print("Average Temperature: ");
-    Serial.print(getAverageTemperature());
-    Serial.println(" C");
-
-    averageTemperature = getAverageTemperature();
+    if (!SD.begin(SD_CS,SPI,1000000))
+    {
+        Serial.println("Card failed, or not present");
+    }
+    
+    else {
+        Serial.println("SD Card Initialized");
+    }
+    
+    display.begin(SSD1306_SWITCHCAPVCC);      
+    rfid.PCD_DumpVersionToSerial();
+    Wire.begin();
+    
     display.clearDisplay();
-    display.setCursor(0, 0);
-    display.println("Average Temp:");
-    display.print(averageTemperature, 1);
-    display.println("C");
-    display.println("Status: ");
-    display.print(roomState);
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
     display.display();
-
-  }
-  if(buttonFlag == true)
-  {
-    buttonFlag = false;
-    helpWanted();
-  }
-    byte value = setByte();
-    byte result = value &0b100;
-    Serial.println("byte value");
-    printBinary3(value);
-    Serial.println("\nResult value");
-    printBinary3(result);
-    delay(800);
-
-  if (currentMillis - lastFanTime >= FAN_INTERVAL) { // lab 12 ADC
-      lastFanTime = currentMillis; // resets the LastFanTime to the current time so it can start counting to 100ms again
-      int potValue = analogRead(POT_PIN); //saves the raw 0-4095 pot value to potValue
-      int setPoint = map(potValue, 0, 4095, 18, 30); // converts 0-4095 pot value into a setpoint temperature range of 18-30 degrees)
-      int fanSpeed = 0;
-
-      
     
-  if (roomState == "OCCUPIED" && averageTemperature > setPoint) {
-      float diff = averageTemperature - setPoint; // takes the difference between average temp ans the setpoint temp
-      fanSpeed = (int)(diff * 51); // takes the diff and multiplies it by 51 because 255/5 = 51. 5 is the gap at which the fan speed will be maxed at 255. Every 1 degree above the setpoint will increase the fan speed by 51, so at 5 degrees above the setpoint, the fan speed will be 255.
-      fanSpeed = constrain(fanSpeed, 0, 255); // if difference is 6 degrees 6*51 =306, which is above 255, so this line constrains the fan speed to a max of 255
-  } else {
-      fanSpeed = 0; // the room is empty or the average temperature is below the setpoint, so turn fan off
-  }
-    ledcWrite(FAN_LED_PIN, fanSpeed); // sends the 0-255 value to GPIO of LED to set the LED's brightness, which is the same as the fan speed in this case
-    sendReport(roomState,averageTemperature,fanSpeed,value);
-    // Serial.print("SetPoint: ");
-    //Serial.print(setPoint);
-    //Serial.print(" C, Fan Speed: ");
-    //Serial.println(fanSpeed);
-  
-  
-  }
-
+    if (bmp.begin(0x76)) {
+       Serial.println("BMP280 found at 0x76");
     }
+    
+    else if (bmp.begin(0x77)) {
+        Serial.println("BMP280 found at 0x77");
+   }
+    
+    else {
+        Serial.println("BMP28O not found");
+    }
+   
+    roomState = "FREE";
+    
+    pinMode(BUTTON_B, INPUT_PULLUP);
+    pinMode(POT_PIN,INPUT);
+    
+    pinMode(GREEN_LED,OUTPUT);
+    pinMode(RED_LED,OUTPUT);
+    pinMode(BUZZER_PIN,OUTPUT);
+    
+    
+    analogReadResolution(12);
+    analogSetAttenuation(ADC_11db);
+    ledcAttach(FAN_LED_PIN, PWM_FREQ, PWM_RES);
+    
+ 
+    
+    attachInterrupt(digitalPinToInterrupt(BUTTON_B),buttonB_ISR,FALLING);
+    
+    
+    File dataFile = SD.open("/datalog.csv",FILE_WRITE);
+    
+    if(dataFile) {
+        
+        dataFile.println("Time(s),Event");
+        dataFile.close();
+        Serial.println("CSV header has been written to the SD card.");
+        
+    }
+    
+    else {
+        Serial.println("Error opening datalog.csv");
+    }
+    
+}
+
+void loop() {
+    freeOrOcc();
+    
+    if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true)
+    {
+     
+        String uid = getUID();
+        onCardScanned(uid);
+        rfid.PICC_HaltA();
+        rfid.PCD_StopCrypto1();
+        
+            
+    }
+  
+    secondScan();
+    
+   unsigned long currentMillis = millis();
+    
+    if (currentMillis - lastTempTime >= TEMP_INTERVAL)
+    {
+        lastTempTime = currentMillis;
+        takeSamples();
+        Serial.print("Temperature:");
+        Serial.print(temperature);
+        Serial.println("C");
+        
+        printSamples();
+        
+        Serial.print("Average Temperature:");
+        Serial.print(getAverageTemperature());
+Serial.print("C");
+        
+        averageTemperature = getAverageTemperature();
+        
+   }
+    
+      display.clearDisplay();
+      display.setCursor(0,0);
+      display.println("Average Temp:");
+      display.print(averageTemperature);
+      display.println("C");
+      display.println("Room Status:");
+      display.print(roomState);
+      display.display();
+        
+    
+    
+    if(buttonFlag == true)
+    {
+        buttonFlag = false;
+        helpWanted();
+        LogEvent("Help Requested");
+   }
+    
+    if (currentMillis - lastFanTime >= FAN_INTERVAL)
+    {
+      lastFanTime = currentMillis;
+      int potValue = analogRead(POT_PIN);
+      int setPoint = map(potValue,0,4095,18,30);
+        fanSpeed = 0;
+        
+       if(roomState == "OCCUPIED" && averageTemperature > setPoint ) {
+           float diff = averageTemperature - setPoint;
+            fanSpeed = (int)(diff * 51);
+            fanSpeed = constrain(fanSpeed,0,255);
+            
+        }
+        
+       else {
+           fanSpeed = 0;
+            }
+           ledcWrite(FAN_LED_PIN,fanSpeed);
+
+           
+    Serial.print("SetPoint: ");
+    Serial.print(setPoint);
+    Serial.print(" C, Fan Speed: ");
+    Serial.println(fanSpeed);
+       
+  }
+    
+   byte value = setByte();
+   byte result = value&0b100;
+   Serial.println("byte value");
+   printBinary3(value);
+   Serial.println("Result value");
+   printBinary3(result);
+   delay(2000); 
+
+   sendReport(roomState,averageTemperature,fanSpeed,value);
+   //server.handleClient();
+    
+}
