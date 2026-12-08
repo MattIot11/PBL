@@ -53,9 +53,6 @@ int numAuthorized = 1; //Number of authourized UIDs
 #define GREEN_LED 25
 #define RED_LED 26
 
-unsigned long indicatorStart = 0;
-unsigned long indicatorTime = 0;
-bool indicatorOn = false;
 
 String lastUID = "";
 unsigned long lastScanTime = 0;
@@ -113,12 +110,6 @@ bool isAuthorized(String uid) //Needed
   return false;
 }
 
-void startIndicatorTimer(unsigned long duration)
-{
-  indicatorStart = millis();
-  indicatorTime = duration;
-  indicatorOn = true;
-}
 
 void allIndicatorsOff() //Needed
 {
@@ -158,7 +149,6 @@ void onTimerExpired()
 void onCardScanned(String uid)
 {
   lastUID = uid;
-  lastScanTime = millis();
 
   Serial.print("Card UID: ");
   Serial.println(uid);
@@ -432,9 +422,4 @@ leavingRoom();
   
   }
 
-//Timer
-//if (indicatorOn == true && millis() - indicatorStart >= indicatorTime)
-//{
-  //onTimerExpired();
-//}
     }
