@@ -31,20 +31,20 @@ Adafruit_BMP280 bmp;
 float temperature;
 float averageTemperature = 0.0;
 
-unsigned long lastTempTime = 0;
-const unsigned long TEMP_INTERVAL = 2000;
-int sampleIndex = 0;
-const int NUM_SAMPLES = 10;
+unsigned long lastTempTime = 0; 
+const unsigned long TEMP_INTERVAL = 2000; //Interval for temperature readings
+int sampleIndex = 0; //Starts at 0
+const int NUM_SAMPLES = 10; //Number of samples
 float samples[NUM_SAMPLES];
 
-String authorizedUIDs[]={"C0CBA45F"};
-int numAuthorized = 1;
+String authorizedUIDs[]={"C0CBA45F"}; //authorized card uid 
+int numAuthorized = 1;//number of authorized cards
 
 #define GREEN_LED 25
 #define RED_LED 32
 
 String lastUID = "";
-int uidCount =0;
+int uidCount =0; //needed for second scan
 
 String roomState;
 
@@ -71,8 +71,8 @@ OLED_CS
 #define POT_PIN 34
 #define FAN_LED_PIN 26
 
-const int PWM_FREQ = 5000;
-const int PWM_RES = 8;
+const int PWM_FREQ = 5000; //so led doesn't flicker 
+const int PWM_RES = 8; //8 bit resolution
 unsigned long lastFanTime = 0;
 const unsigned long FAN_INTERVAL = 100;
 
@@ -81,13 +81,13 @@ const unsigned long FAN_INTERVAL = 100;
 
 #define BUZZER_PIN 12
 
-volatile bool buttonFlag = false;
+volatile bool buttonFlag = false; //needed for interrupt
 volatile unsigned long lastinterrupt = 0;
 int pressCount = 0;
 
 int fanSpeed;
 
-String getUID () {
+String getUID () { //Function to convert the uid into a readable format
     String uid = "";
    for (byte i = 0; i < rfid.uid.size; i++)
     {
@@ -106,7 +106,7 @@ String getUID () {
     return uid;
     }
 
-bool isAuthorized(String uid)
+bool isAuthorized(String uid) //Function to take care of authorized cards
 {
     for(int i=0; i < numAuthorized; i++)
     {
@@ -121,7 +121,7 @@ bool isAuthorized(String uid)
 }
 
 
-void allIndicatorsOff()
+void allIndicatorsOff() //Turns everything off
 {
     digitalWrite(GREEN_LED,LOW);
     digitalWrite(RED_LED,LOW);
@@ -129,7 +129,7 @@ void allIndicatorsOff()
     
 }
 
-void onAccessGranted()
+void onAccessGranted() //Function to take care of what happens when a card is authorized
 {
 Serial.println("ACCESS GRANTED:AUTHORIZED CARD");
 roomState = "OCCUPIED";
@@ -137,12 +137,12 @@ allIndicatorsOff();
 digitalWrite(GREEN_LED, HIGH);
 if (uidCount == 1)
     {
-LogEvent("check-in");
+LogEvent("check-in"); //Shows on the SD card
         }
      
 }
 
-void onAccessDenied()
+void onAccessDenied() //For unauthorized cards
 {
 Serial.println("ACCESS DENIED:UNAUTHORIZED CARD");
  
@@ -150,7 +150,7 @@ digitalWrite(BUZZER_PIN,HIGH);
 delay(500);
 digitalWrite(BUZZER_PIN,LOW);
     
-for (int i = 0; i < 4; i++)
+for (int i = 0; i < 4; i++) //To make red LED flash
 {
 digitalWrite(RED_LED,HIGH);
 delay(1000);
@@ -160,7 +160,7 @@ delay(1000);
     
 }
 
-void onCardScanned(String uid)
+void onCardScanned(String uid) //What gets executed when a card is authorized
 {
  
     
@@ -186,7 +186,7 @@ void onCardScanned(String uid)
    
 }
 
-void secondScan() {
+void secondScan() { //For second authorized card
     if (uidCount == 2)
     { 
             
@@ -197,7 +197,7 @@ void secondScan() {
     }
 }
 
-void freeOrOcc ()
+void freeOrOcc () //print statements 
 {
     if (roomState == "OCCUPIED")
     {
@@ -213,17 +213,17 @@ void freeOrOcc ()
     }
 }
 
-void takeSamples() {
+void takeSamples() { //to read temperature
     temperature = bmp.readTemperature();
     samples[sampleIndex] = temperature;
-    sampleIndex++;
+    sampleIndex++; //increments the sample index
     if (sampleIndex >= NUM_SAMPLES)
     {
         sampleIndex = 0;
     }
 }
 
-void printSamples() {
+void printSamples() { //to print all the samples reading all the temperatures on the serial monitor 
     
     for(int i = 0; i < NUM_SAMPLES; i++)
     {
@@ -234,7 +234,7 @@ void printSamples() {
     }
 }
 
-float getAverageTemperature() {
+float getAverageTemperature() { //To calculate the average temperature
     float sum = 0;
     for (int i = 0; i < NUM_SAMPLES; i++)
     {
@@ -243,7 +243,7 @@ float getAverageTemperature() {
     return sum / NUM_SAMPLES;
 }
 
-void onButtonPressed() {
+void onButtonPressed() { //for the help button to interrupt
     pressCount++;
     Serial.print("Button pressed(interrupt). Count=");
     Serial.print(pressCount);
@@ -259,7 +259,7 @@ void onButtonPressed() {
     
     }
 
-void helpWanted()
+void helpWanted() //help messages displayed on the serial monitor and buzzer alert
 {
     Serial.println("Scan your card on the MFRC255 to gain access to open the door");
     Serial.println("Scan Your card again, when leaving");
@@ -270,12 +270,12 @@ void helpWanted()
     digitalWrite(BUZZER_PIN,LOW);
 }
 
-byte setByte() {
+byte setByte() { //using masking and shifting to set a certain value as a bit in the status byte
     byte value = 0;
     bool roomStatus;
     bool roomTemp;
 
-if(roomState == "OCCUPIED")
+if(roomState == "OCCUPIED") // if statements saying when a bit is high or low
 {
     roomStatus = HIGH;
 }
@@ -300,7 +300,7 @@ else
     return value;
  }
 
-void printBinary3(byte value)
+void printBinary3(byte value) // function to get the status byte to be printed as a 3 but binary value
 {
     for(int i= 2; i>= 0; i--)
     {
@@ -308,7 +308,7 @@ void printBinary3(byte value)
     }
 }
 
-void LogEvent(String eventName) {
+void LogEvent(String eventName) { // SD card function which keeps track of all events
     
     File dataFile = SD.open("/datalog.csv",FILE_APPEND);
     
@@ -325,7 +325,7 @@ void LogEvent(String eventName) {
     }
 }
 
-
+// JSON funcion
 void sendReport(String roomState, int averageTemperature, int fanSpeed, byte value)
 {
     JsonDocument report;
@@ -348,7 +348,7 @@ void sendReport(String roomState, int averageTemperature, int fanSpeed, byte val
 
 void setup() {
     Serial.begin(115200);
-    SPI.begin(18,19,23,SD_CS);
+    SPI.begin(18,19,23,SD_CS); // SD card initialization
     rfid.PCD_Init();
    // WiFi.softAP(ssid,password);
     //server.on("/",handleRoot);
@@ -358,7 +358,8 @@ void setup() {
 
     byte version = rfid.PCD_ReadRegister(rfid.VersionReg);
 
-    if (version == 0x00 || version == 0xFF) {
+//check if the RFID is present and detected
+    if (version == 0x00 || version == 0xFF) { 
 
         Serial.print("rfid failed");
 
@@ -381,11 +382,13 @@ void setup() {
     rfid.PCD_DumpVersionToSerial();
     Wire.begin();
     
+//OLED code
     display.clearDisplay();
     display.setTextSize(1);
     display.setTextColor(SSD1306_WHITE);
     display.display();
     
+//test to see if the bmp is found
     if (bmp.begin(0x76)) {
        Serial.println("BMP280 found at 0x76");
     }
@@ -408,16 +411,17 @@ void setup() {
     pinMode(BUZZER_PIN,OUTPUT);
     
     
+// Fan code needed
     analogReadResolution(12);
     analogSetAttenuation(ADC_11db);
     ledcAttach(FAN_LED_PIN, PWM_FREQ, PWM_RES);
     
  
-    
+//code needed to make the button be used as an interrupt
     attachInterrupt(digitalPinToInterrupt(BUTTON_B),buttonB_ISR,FALLING);
     
     
-    File dataFile = SD.open("/datalog.csv",FILE_WRITE);
+    File dataFile = SD.open("/datalog.csv",FILE_WRITE); //opening the datafile
     
     if(dataFile) {
         
@@ -436,7 +440,7 @@ void setup() {
 void loop() {
     freeOrOcc();
     
-    if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true)
+    if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) //check if a new card is present 
     {
      
         String uid = getUID();
@@ -451,7 +455,7 @@ void loop() {
     
    unsigned long currentMillis = millis();
     
-    if (currentMillis - lastTempTime >= TEMP_INTERVAL)
+    if (currentMillis - lastTempTime >= TEMP_INTERVAL)  // timing for the samples to be printed 
     {
         lastTempTime = currentMillis;
         takeSamples();
@@ -490,11 +494,11 @@ Serial.print("C");
     if (currentMillis - lastFanTime >= FAN_INTERVAL)
     {
       lastFanTime = currentMillis;
-      int potValue = analogRead(POT_PIN);
+      int potValue = analogRead(POT_PIN); //reading the potentiometer
       int setPoint = map(potValue,0,4095,18,30);
-        fanSpeed = 0;
+        fanSpeed = 0; // changing the range of values for the pot
         
-       if(roomState == "OCCUPIED" && averageTemperature > setPoint ) {
+       if(roomState == "OCCUPIED" && averageTemperature > setPoint ) { //turn on fan only when temp is too hot and room is occupied
            float diff = averageTemperature - setPoint;
             fanSpeed = (int)(diff * 51);
             fanSpeed = constrain(fanSpeed,0,255);
@@ -514,6 +518,7 @@ Serial.print("C");
        
   }
     
+//calling setByte and masking the byte value to check if it can be manipulated
    byte value = setByte();
    byte result = value&0b100;
    Serial.println("byte value");
@@ -522,7 +527,7 @@ Serial.print("C");
    printBinary3(result);
    delay(2000); 
 
-   sendReport(roomState,averageTemperature,fanSpeed,value);
+//Sending everything in the JSON report  sendReport(roomState,averageTemperature,fanSpeed,value);
    //server.handleClient();
     
 }
